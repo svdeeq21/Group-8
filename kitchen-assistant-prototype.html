@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Counter Cook: Recipe &amp; Meal-Prep Assistant</title>
+<meta name="claude:search" content="Clickable HCI prototype of a kitchen recipe assistant. Pick a recipe, scale servings with friendly fractions, follow big-text steps with undo, and run several timers at once from a dock that stays visible. Built for a CSC441 course project.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F3F7F2;--surface:#fff;--ink:#0A1F16;--muted:#38503F;--accent:#F5A400;--onaccent:#0A1F16;--timer:#00606B;--ontimer:#fff;--danger:#B3121E;--ondanger:#fff;--dock:120px;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0C1712;--surface:#16271E;--ink:#F3F7F2;--muted:#B9CDC0;--accent:#FFB81F;--timer:#5CD0DC;--ontimer:#04262B;--danger:#FF7B7B;--ondanger:#2A0508}}
+:root[data-theme="dark"]{--bg:#0C1712;--surface:#16271E;--ink:#F3F7F2;--muted:#B9CDC0;--accent:#FFB81F;--timer:#5CD0DC;--ontimer:#04262B;--danger:#FF7B7B;--ondanger:#2A0508}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 22px/1.4 'Atkinson Hyperlegible',system-ui,sans-serif;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer;border:3px solid var(--ink);background:var(--surface);border-radius:16px;min-height:64px;padding:12px 22px;font-weight:700;touch-action:manipulation}
+button:focus-visible{outline:5px solid var(--timer);outline-offset:3px}
+button:active{transform:scale(.98)}
+button[disabled]{opacity:.6;cursor:default}
+.primary{background:var(--accent);color:var(--onaccent);border-color:var(--ink)}
+.wrap{max-width:820px;margin:0 auto;padding:16px 18px calc(var(--dock) + 150px)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.brand{font-weight:700;font-size:20px}
+.demo-btn{min-height:44px;font-size:16px;border-style:dashed;padding:6px 14px}
+.demo{background:var(--surface);border:3px dashed var(--ink);border-radius:16px;padding:14px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:17px}
+.demo button{min-height:48px;font-size:17px;padding:8px 14px}
+h1{font-size:clamp(34px,6vw,48px);line-height:1.1;margin:8px 0 18px}
+.card{display:flex;align-items:center;gap:18px;width:100%;text-align:left;min-height:104px;margin-bottom:16px;font-size:30px}
+.card .em{font-size:48px}.card small{display:block;font-size:20px;font-weight:400;color:var(--muted)}
+.scaler{display:flex;align-items:center;gap:18px;background:var(--surface);border:3px solid var(--ink);border-radius:20px;padding:14px 18px;margin-bottom:20px;flex-wrap:wrap}
+.scaler .lab{font-size:26px;font-weight:700;flex:1 1 140px}
+.scaler button{width:92px;min-height:92px;font-size:52px;padding:0;line-height:1}
+.scaler .n{font-size:68px;font-weight:700;min-width:84px;text-align:center;font-variant-numeric:tabular-nums}
+.ing{list-style:none;padding:0;margin:0 0 24px;background:var(--surface);border:3px solid var(--ink);border-radius:20px}
+.ing li{display:grid;grid-template-columns:minmax(130px,34%) 1fr;gap:12px;padding:14px 18px;font-size:30px;border-bottom:2px solid var(--muted)}
+.ing li:last-child{border-bottom:0}.ing b{font-variant-numeric:tabular-nums}
+.big{width:100%;min-height:88px;font-size:32px}
+.nav{display:flex;gap:14px;margin-top:20px}.nav button{min-height:96px;font-size:32px}.nav .back{flex:1}.nav .next{flex:2}
+.seg{display:flex;gap:6px;margin:10px 0 18px}.seg i{flex:1;height:14px;border-radius:7px;background:var(--muted);opacity:.35}.seg i.on{background:var(--timer);opacity:1}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:24px;font-weight:700}
+.meta button{min-height:56px;font-size:20px}
+.step{font-size:clamp(32px,5.8vw,50px);line-height:1.2;font-weight:700;margin:18px 0 22px}
+.tbtn{width:100%;min-height:84px;font-size:28px;background:var(--timer);color:var(--ontimer);border-color:var(--timer)}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:4px solid var(--ink);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));z-index:5;max-height:55vh;overflow:auto}
+.dock .empty{text-align:center;color:var(--muted);font-size:20px;padding:10px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;max-width:1000px;margin:0 auto}
+.trow{border:3px solid var(--timer);border-radius:16px;padding:10px 12px}
+.trow.ring{border-color:var(--danger);background:var(--danger);color:var(--ondanger)}
+.trow .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.trow .nm{font-size:26px;font-weight:700}.trow .tm{font-size:46px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.bar{height:12px;border-radius:6px;background:rgba(127,127,127,.3);margin:8px 0}.bar i{display:block;height:100%;border-radius:6px;background:var(--timer);width:0}
+.trow.ring .bar i{background:var(--ondanger)}
+.trow .b{display:flex;gap:8px}.trow .b button{flex:1;min-height:54px;font-size:18px;padding:6px}
+.trow .b .stop{border-color:var(--danger);color:var(--danger)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--dock) + 14px);z-index:6;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 12px 10px 22px;display:flex;align-items:center;gap:16px;font-size:24px;font-weight:700;width:min(94vw,640px);justify-content:space-between}
+.toast button{background:var(--accent);color:var(--onaccent);border-color:var(--accent);min-height:60px}
+.ov{position:fixed;inset:0;z-index:20;background:var(--danger);color:var(--ondanger);display:flex;align-items:center;justify-content:center;padding:18px;animation:flash 1s steps(2) infinite;overflow:auto}
+@keyframes flash{50%{background:#7E0B14}}
+@media (prefers-reduced-motion:reduce){.ov{animation:none}}
+.ov .in{width:min(100%,720px)}
+.ov h2{font-size:clamp(34px,7vw,56px);margin:0 0 18px;line-height:1.1}
+.ov .r{background:var(--surface);color:var(--ink);border-radius:18px;padding:14px;margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ov .r span{font-size:32px;font-weight:700;flex:1 1 120px}
+.ov .r button{min-height:84px;font-size:26px}.ov .stopb{background:var(--danger);color:var(--ondanger);border-color:var(--danger)}
+.done{text-align:center;padding-top:30px}.done .em{font-size:96px}
+.note{color:var(--muted);font-size:20px}
+.panel{background:var(--surface);border:3px solid var(--ink);border-radius:18px;padding:6px 0;margin-top:18px}
+.panel .ing{border:0;margin:0}.panel .ing li{font-size:26px}
+@media (max-width:600px){
+.top .note{display:none}
+.wrap{padding-left:14px;padding-right:14px}
+.dock{padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));max-height:38vh}
+.dgrid{grid-template-columns:1fr;gap:8px}
+.trow{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"h b" "bar bar";gap:2px 10px;align-items:center;padding:6px 8px}
+.trow .h{grid-area:h;display:block}
+.trow .nm{font-size:18px;display:block}.trow .tm{font-size:34px}
+.trow .bar{grid-area:bar;height:8px;margin:2px 0 0}
+.trow .b{grid-area:b}.trow .b button{min-height:52px;font-size:16px;padding:4px}
+.nm2{display:none}
+.toast{font-size:20px;padding:8px 8px 8px 16px;bottom:auto;top:calc(env(safe-area-inset-top,0px) + 8px)}.toast button{min-height:52px}
+.ing li{grid-template-columns:minmax(110px,40%) 1fr;font-size:26px;padding:12px 14px}
+.scaler{flex-wrap:nowrap;gap:8px;padding:12px}.scaler .lab{flex:1 1 auto;font-size:22px}.scaler button{width:76px;min-height:76px;font-size:44px}.scaler .n{font-size:52px;min-width:56px}
+}
+@media (max-height:500px){.dock{max-height:46vh}.step{font-size:28px;margin:10px 0}.nav button{min-height:70px}.nav{margin-top:10px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span class="brand">🍲 Counter Cook <span class="note">(prototype)</span></span><button class="demo-btn" data-a="demo">Demo tools</button></div>
+  <div id="demo"></div>
+  <div id="main"></div>
+</div>
+<div id="toast"></div>
+<div class="dock" id="dock"></div>
+<div id="ov"></div>
+<script>
+const RECIPES=[
+{id:'jollof',name:'Jollof rice',em:'🍚',time:'About 60 min',
+ ing:[['Long-grain rice',2,'cup'],['Tomato paste',3,'tbsp'],['Blended pepper mix',2,'cup'],['Onions',2,'count'],['Vegetable oil',0.5,'cup'],['Stock',2,'cup'],['Curry powder',1,'tsp'],['Salt',1,'tsp']],
+ steps:[{t:'Blend the peppers and slice the onions.'},{t:'Fry the onions in oil. Add the tomato paste and pepper mix, then cook the stew base.',tm:['Stew',15]},{t:'Add stock, curry powder, salt and rinsed rice. Cover and cook on low heat.',tm:['Rice',30]},{t:'Switch off the heat and let the rice rest with the lid on.',tm:['Rest',5]},{t:'Fluff the rice with a fork and serve hot.'}]},
+{id:'pasta',name:'Pasta with tomato sauce',em:'🍝',time:'About 30 min',
+ ing:[['Spaghetti',320,'g'],['Tinned tomatoes',400,'g'],['Olive oil',2,'tbsp'],['Onion',1,'count'],['Garlic cloves',3,'count'],['Salt',1,'tsp'],['Water for pasta',8,'cup']],
+ steps:[{t:'Chop the onion and garlic.'},{t:'Fry the onion in oil. Add garlic and tomatoes, then simmer the sauce.',tm:['Sauce',15]},{t:'Boil the water with salt. Cook the spaghetti.',tm:['Pasta',10]},{t:'Drain the pasta. Keep one cup of the water.'},{t:'Mix the pasta into the sauce and serve.'}]},
+{id:'egg',name:'Egg stew',em:'🍳',time:'About 25 min',
+ ing:[['Eggs',6,'count'],['Tomatoes',4,'count'],['Onion',1,'count'],['Vegetable oil',3,'tbsp'],['Salt',1,'tsp']],
+ steps:[{t:'Blend the tomatoes and slice the onion.'},{t:'Fry the onion, then add the blended tomatoes and cook the stew.',tm:['Stew',12]},{t:'Beat the eggs. Stir them into the stew and cook until set.',tm:['Eggs',4]},{t:'Serve with bread, rice or yam.'}]}
+];
+const S={screen:'list',rid:null,serv:4,step:0,ing:false,timers:[],toast:null,speed:1,demo:false,uid:1};
+const $=id=>document.getElementById(id);
+const rec=()=>RECIPES.find(r=>r.id===S.rid);
+const FR=[[0,''],[.25,'¼'],[1/3,'⅓'],[.5,'½'],[2/3,'⅔'],[.75,'¾'],[1,'']],HALF=[[0,''],[.5,'½'],[1,'']];
+function fr(x,o){const w=Math.floor(x+1e-9);const r=x-w;let b=o[0],d=9;for(const c of o){const e=Math.abs(r-c[0]);if(e<d){d=e;b=c}}let W=w+(b[0]===1?1:0),s=b[0]===1?'':b[1];if(!W&&!s)s=o[1][1];return [W||'',s].filter(Boolean).join(' ')}
+function qty(base,u){const q=base*S.serv/4;
+ if(u==='g'){const r=q>=200?Math.round(q/10)*10:Math.round(q/5)*5;return r+' g'}
+ if(u==='count')return fr(q,HALF);
+ const s=fr(q,FR);return s+' '+(u==='cup'?(q>1.05?'cups':'cup'):u)}
+const ingHTML=()=>'<ul class="ing">'+rec().ing.map(i=>`<li><b>${qty(i[1],i[2])}</b><span>${i[0]}</span></li>`).join('')+'</ul>';
+const mmss=s=>{s=Math.ceil(s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+
+function render(){
+ const m=$('main');let h='';
+ if(S.screen==='list'){
+  h='<h1>What are we cooking?</h1>'+RECIPES.map(r=>`<button class="card" data-a="open" data-id="${r.id}"><span class="em">${r.em}</span><span>${r.name}<small>${r.time}</small></span></button>`).join('');
+ }else if(S.screen==='detail'){
+  const r=rec();
+  h=`<button data-a="home">← All recipes</button><h1 style="margin-top:16px">${r.name}</h1>
+  <div class="scaler"><span class="lab">Servings</span><button data-a="sv" data-d="-1" aria-label="Fewer servings">−</button><span class="n">${S.serv}</span><button data-a="sv" data-d="1" aria-label="More servings">+</button></div>
+  ${ingHTML()}<button class="primary big" data-a="cook">Start cooking</button>`;
+ }else if(S.screen==='cook'){
+  const r=rec(),st=r.steps[S.step],last=S.step===r.steps.length-1;
+  const run=st.tm&&S.timers.find(t=>t.name===st.tm[0]);
+  h=`<div class="meta"><button data-a="detail">← Ingredients</button><span>Step ${S.step+1} of ${r.steps.length}</span></div>
+  <div class="seg">${r.steps.map((_,i)=>`<i class="${i<=S.step?'on':''}"></i>`).join('')}</div>
+  <p class="note" style="margin:0">${r.name} · cooking for ${S.serv}</p>
+  <p class="step">${st.t}</p>
+  ${st.tm?(run?`<button class="tbtn" disabled>✓ ${st.tm[0]} timer is running below</button>`:`<button class="tbtn" data-a="start" data-n="${st.tm[0]}" data-m="${st.tm[1]}">Start ${st.tm[0]} timer · ${st.tm[1]} min</button>`):''}
+  <div class="nav"><button class="back" data-a="prev" ${S.step===0?'disabled':''}>← Back</button><button class="primary next" data-a="next">${last?'Finish':'Next step'}</button></div>
+  <button style="margin-top:18px;width:100%" data-a="ingt">${S.ing?'Hide ingredients':'Show ingredients'}</button>
+  ${S.ing?'<div class="panel">'+ingHTML()+'</div>':''}`;
+ }else{
+  h=`<div class="done"><div class="em">🎉</div><h1>${rec().name} is ready</h1><p class="note">${S.timers.length?'Some timers are still running below.':'All timers are finished.'}</p><button class="primary big" data-a="home">Cook something else</button></div>`;
+ }
+ m.innerHTML=h;
+ $('demo').innerHTML=S.demo?`<div class="demo"><b>Demo tools</b><button data-a="spd">Speed: ${S.speed}× (tap to change)</button><button data-a="both">Start Pasta 10 + Sauce 15</button><button data-a="fast">Finish all timers in 3 s</button></div>`:'';
+}
+function renderDock(){
+ const d=$('dock');
+ d.innerHTML=S.timers.length?'<div class="dgrid">'+S.timers.map(t=>`<div class="trow ${t.state==='ring'?'ring':''}"><div class="h"><span class="nm">${t.name}</span><span class="tm" data-time="${t.id}">${mmss(t.left)}</span></div><div class="bar"><i data-bar="${t.id}"></i></div><div class="b">${t.state==='ring'?'':`<button data-a="pause" data-id="${t.id}">${t.state==='pause'?'Resume':'Pause'}</button>`}<button data-a="add" data-id="${t.id}" data-m="1">+1 min</button><button class="stop" data-a="stop" data-id="${t.id}" aria-label="Stop ${t.name}">Stop<span class="nm2"> ${t.name}</span></button></div></div>`).join('')+'</div>':'<div class="empty">No timers running. Timers stay on screen here while you cook.</div>';
+ updateDock();setDock();
+}
+function setDock(){document.documentElement.style.setProperty('--dock',$('dock').offsetHeight+'px')}
+function updateDock(){S.timers.forEach(t=>{const a=document.querySelector(`[data-time="${t.id}"]`),b=document.querySelector(`[data-bar="${t.id}"]`);if(a)a.textContent=mmss(t.left);if(b)b.style.width=Math.min(100,(1-t.left/t.total)*100)+'%'})}
+let ovKey='';
+function renderOv(){
+ const rg=S.timers.filter(t=>t.state==='ring'),k=rg.map(t=>t.id).join(',');
+ if(k===ovKey)return;ovKey=k;
+ $('ov').innerHTML=rg.length?`<div class="ov" role="alertdialog" aria-label="Timer finished"><div class="in"><h2>${rg.length>1?rg.length+' timers finished':rg[0].name+' is ready'}</h2>${rg.map(t=>`<div class="r"><span>${t.name}</span><button data-a="add" data-id="${t.id}" data-m="2">+2 min</button><button class="stopb" data-a="stop" data-id="${t.id}" data-ring="1">Stop ${t.name}</button></div>`).join('')}<p style="font-size:20px">Each timer has its own Stop button. Stopping one does not stop the other.</p></div></div>`:'';
+}
+function renderToast(){
+ const t=S.toast;$('toast').innerHTML=t?`<div class="toast" role="status"><span>${t.msg}</span><button data-a="undo">Undo</button></div>`:'';
+}
+let tt;
+function toast(msg,undo){S.toast={msg,undo};renderToast();clearTimeout(tt);tt=setTimeout(()=>{S.toast=null;renderToast()},7000)}
+let ctx;
+function beep(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;g.gain.value=.12;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.3)}catch(e){}try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}}
+function tick(){let ch=false;
+ S.timers.forEach(t=>{if(t.state==='run'){t.left=Math.max(0,t.left-S.speed);if(t.left===0){t.state='ring';ch=true}}});
+ if(S.timers.some(t=>t.state==='ring'))beep();
+ if(ch){renderDock();renderOv();render()}else updateDock();
+}
+setInterval(tick,1000);
+function go(s){S.screen=s;S.toast=null;renderToast();render();window.scrollTo(0,0)}
+function step(n,msg){const prev=S.step;S.step=n;render();window.scrollTo(0,0);toast(msg,{k:'step',v:prev})}
+const A={
+ home(){go('list')},
+ open(e){S.rid=e.dataset.id;S.serv=4;S.step=0;S.ing=false;go('detail')},
+ detail(){go('detail')},
+ sv(e){S.serv=Math.min(20,Math.max(1,S.serv+Number(e.dataset.d)));render()},
+ cook(){S.step=0;go('cook')},
+ next(){const r=rec();if(S.step>=r.steps.length-1){go('done')}else step(S.step+1,'Now on step '+(S.step+2))},
+ prev(){if(S.step>0)step(S.step-1,'Back to step '+S.step)},
+ ingt(){S.ing=!S.ing;render()},
+ start(e){startT(e.dataset.n,Number(e.dataset.m));render()},
+ pause(e){const t=S.timers.find(x=>x.id==e.dataset.id);if(t){t.state=t.state==='run'?'pause':'run';renderDock()}},
+ add(e){const t=S.timers.find(x=>x.id==e.dataset.id);if(t){t.left+=Number(e.dataset.m)*60;t.total=Math.max(t.total,t.left);if(t.state==='ring')t.state='run';renderDock();renderOv();render()}},
+ stop(e){const i=S.timers.findIndex(x=>x.id==e.dataset.id);if(i<0)return;const t=S.timers.splice(i,1)[0];renderDock();renderOv();render();
+  if(!e.dataset.ring)toast(t.name+' timer stopped',{k:'timer',v:t,i})},
+ undo(){const u=S.toast&&S.toast.undo;if(!u)return;
+  if(u.k==='step'){S.step=u.v;render()}else{S.timers.splice(u.i,0,u.v);renderDock();renderOv();render()}
+  S.toast=null;renderToast()},
+ demo(){S.demo=!S.demo;render()},
+ spd(){S.speed=S.speed===1?30:1;render()},
+ both(){startT('Pasta',10);startT('Sauce',15);render()},
+ fast(){S.timers.forEach(t=>{t.left=3;t.total=Math.max(t.total,3);t.state='run'});renderDock();renderOv()}
+};
+function startT(name,min){if(S.timers.find(t=>t.name===name))return;S.timers.push({id:S.uid++,name,left:min*60,total:min*60,state:'run'});renderDock()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(f)f(b)});
+window.addEventListener('resize',setDock);
+render();renderDock();
+</script>
+</body>
+</html>
